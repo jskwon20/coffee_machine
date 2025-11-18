@@ -1,78 +1,110 @@
-status = {
-    "coffee_beans": 1000,  # g
-    "milk": 1000,          # ml
-    "water": 1000,         # ml
-}
+import sys
+import os
+from inventory import show_inventory, add_inventory
+from sales import show_menu, make_coffee, MENU
+from billing import Billing
 
-def admin_mode():
-    print(f"재고: 커피빈 {status['coffee_beans']}g, 우유 {status['milk']}ml, 물 {status['water']}ml")
-    print("재고를 추가합니다.")
-    print("1. 커피빈")
-    print("2. 우유")
-    print("3. 물")
-    print("4. 돌아가기")
-    
-    choice = input("선택하세요 (1-4): ")
-    
-    if choice == '1':
-        print("커피빈을 추가합니다.")
-        status['coffee_beans'] += 100
-    elif choice == '2':
-        print("우유를 추가합니다.")
-        status['milk'] += 100
-    elif choice == '3':
-        print("물을 추가합니다.")
-        status['water'] += 100
-    elif choice == '4':
-        print("돌아갑니다.")
-        return
-    else:
-        print("잘못된 선택입니다.")
-        return
-
-
-
-while True: 
-    print("어떤 커피를 주문하시겠습니까?")
-    print("1. 에스프레소")
-    print("2. 라떼")
-    print("3. 카푸치노")
-    print("4. 종료")
-    print("5. 관리자 모드")
-
-    choice = input("선택하세요 (1-5): ")
-
-    if choice == '1':
-        print("에스프레소를 주문하셨습니다.")
-    elif choice == '2':
-        print("라떼를 주문하셨습니다.")
-    elif choice == '3':
-        print("카푸치노를 주문하셨습니다.")
-    elif choice == '4':
-        print("종료합니다.")
-        break
-    elif choice == '5':
-        print("비밀번호를 입력하세요")
-        password = input("비밀번호: ")
-        if password == "1121":
-            print("관리자 모드입니다.")
-            admin_mode()
-            continue
-        else:
-            print("비밀번호가 틀렸습니다.")
-            continue
-    else:
-        print("잘못된 선택입니다.")
-        continue
-
-    def make_coffee():
+def admin_mode(billing):
+    """관리자 모드"""
+    while True:
+        print("\n=== 관리자 모드 ===")
+        show_inventory()
+        print("1. 재고 추가")
+        print("2. 매출 현황")
+        print("3. 돌아가기")
+        
+        try:
+            choice = input("선택하세요 (1-3): ")
+        except (KeyboardInterrupt, EOFError):
+            print("\n")
+            break
+        
         if choice == '1':
-            print("에스프레소를 만들고 있습니다.")
+            print("\n추가할 재고를 선택하세요:")
+            print("1. 커피빈 (+100g) - 3000원")
+            print("2. 우유 (+100ml) - 2000원")
+            print("3. 물 (+100ml) - 1000원")
+            try:
+                item_choice = input("선택 (1-3): ")
+            except (KeyboardInterrupt, EOFError):
+                print("\n")
+                continue
+            
+            items = {"1": "coffee_beans", "2": "milk", "3": "water"}
+            if item_choice in items:
+                add_inventory(items[item_choice], 100, billing)
+            else:
+                print("잘못된 선택입니다.")
+                
         elif choice == '2':
-            print("라떼를 만들고 있습니다.")
+            billing.show_cash_status()
         elif choice == '3':
-            print("카푸치노를 만들고 있습니다.")
-        elif choice == '4':
-            print("종료합니다.")
-            return
+            break
+        else:
+            print("잘못된 선택입니다.")
 
+def main():
+    billing = Billing()
+    
+    try:
+        while True:
+            print("\n=== 커피 자판기 ===")
+            show_menu()
+            print("4. 종료")
+            print("5. 관리자 모드")
+            
+            try:
+                choice = input("선택하세요 (1-5): ")
+            except (KeyboardInterrupt, EOFError):
+                print("\n이용해주셔서 감사합니다.")
+                sys.exit(0)
+
+            if choice in ['1', '2', '3']:
+                print(f"\n{MENU[choice]['name']}를 선택하셨습니다.")
+                try:
+                    quantity = int(input("잔 수를 입력하세요: "))
+                    total_price = MENU[choice]['price'] * quantity
+                    print(f"총 금액: {total_price:,}원")
+                    amount = int(input("금액을 투입해주세요: "))
+                except (KeyboardInterrupt, EOFError):
+                    print("\n취소되었습니다.")
+                    continue
+                except ValueError:
+                    print("올바른 숫자를 입력하세요.")
+                    continue
+                
+                success, change = billing.process_payment(choice, amount, quantity)
+                if success:
+                    for _ in range(quantity):
+                        if not make_coffee(choice):
+                            break
+                    print(f"거스름돈: {change}원")
+                else:
+                    print("결제에 실패했습니다.")
+                    
+            elif choice == '4':
+                print("이용해주셔서 감사합니다.")
+                break
+                
+            elif choice == '5':
+                admin_password = os.getenv('ADMIN_PASSWORD')
+                if not admin_password:
+                    print("관리자 비밀번호가 설정되지 않았습니다.")
+                    continue
+                try:
+                    password = input("비밀번호를 입력하세요: ")
+                except (KeyboardInterrupt, EOFError):
+                    print("\n취소되었습니다.")
+                    continue
+                if password == admin_password:
+                    admin_mode(billing)
+                else:
+                    print("잘못된 비밀번호입니다.")
+            else:
+                print("잘못된 선택입니다. 다시 시도해주세요.")
+    except KeyboardInterrupt:
+        print("\n이용해주셔서 감사합니다.")
+        sys.exit(0)
+
+if __name__ == "__main__":
+    main()
