@@ -1,8 +1,11 @@
 import sys
 import os
+from dotenv import load_dotenv
 from inventory import show_inventory, add_inventory
 from sales import show_menu, make_coffee, MENU
 from billing import Billing
+
+load_dotenv()
 
 def admin_mode(billing):
     """관리자 모드"""
